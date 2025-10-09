@@ -27,6 +27,6 @@ Aniruddha Chitte
 
 ## Usage
 
-### Initialize Terraform
+### Initialize Terraform for the Demo
 ```bash
 terraform init
