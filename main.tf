@@ -81,3 +81,126 @@ resource "aws_route_table_association" "private" {
   subnet_id      = aws_subnet.private[count.index].id
   route_table_id = aws_route_table.private.id
 }
+
+
+# ============================================
+# APPLICATION SECURITY GROUP
+# ============================================
+
+resource "aws_security_group" "application" {
+  name        = "${var.vpc_name}-application-sg"
+  description = "Security group for web application instances"
+  vpc_id      = aws_vpc.main.id
+
+  # SSH Access
+  ingress {
+    description = "SSH from anywhere"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # HTTP Access
+  ingress {
+    description = "HTTP from anywhere"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # HTTPS Access
+  ingress {
+    description = "HTTPS from anywhere"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # Application Port
+  ingress {
+    description = "Application port from anywhere"
+    from_port   = 8080
+    to_port     = 8080
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # Allow all outbound traffic
+  egress {
+    description = "Allow all outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "${var.vpc_name}-application-sg"
+  }
+}
+
+# ============================================
+# EC2 INSTANCE
+# ============================================
+
+resource "aws_instance" "web_app" {
+  ami                         = var.ami_id
+  instance_type               = var.instance_type
+  subnet_id                   = aws_subnet.public[0].id
+  vpc_security_group_ids      = [aws_security_group.application.id]
+  associate_public_ip_address = true
+  disable_api_termination     = false
+
+  root_block_device {
+    volume_size           = 25
+    volume_type           = "gp2"
+    delete_on_termination = true
+  }
+
+  key_name = var.key_name != "" ? var.key_name : null
+
+  user_data = base64encode(<<-EOF
+              #!/bin/bash
+              exec > >(tee /var/log/user-data.log) 2>&1
+              
+              echo "Starting database initialization..."
+              sleep 30
+              
+              sudo systemctl start postgresql
+              sleep 10
+              
+              sudo -u postgres psql <<SQL
+              SELECT 'CREATE DATABASE ${var.db_name}'
+              WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${var.db_name}')\gexec
+              
+              DO \$\$
+              BEGIN
+                  IF NOT EXISTS (SELECT FROM pg_catalog.pg_user WHERE usename = '${var.db_user}') THEN
+                      CREATE USER ${var.db_user} WITH PASSWORD '${var.db_password}';
+                  END IF;
+              END
+              \$\$;
+              
+              ALTER USER ${var.db_user} WITH SUPERUSER;
+              GRANT ALL PRIVILEGES ON DATABASE ${var.db_name} TO ${var.db_user};
+              SQL
+              
+              sudo -u postgres psql -d ${var.db_name} <<SQL
+              ALTER SCHEMA public OWNER TO ${var.db_user};
+              GRANT ALL PRIVILEGES ON SCHEMA public TO ${var.db_user};
+              SQL
+              
+              sleep 5
+              sudo systemctl restart webapp.service
+              
+              echo "Database initialization complete"
+              EOF
+  )
+
+  tags = {
+    Name = "${var.vpc_name}-web-application"
+  }
+}

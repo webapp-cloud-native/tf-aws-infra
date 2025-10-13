@@ -32,3 +32,23 @@ output "private_route_table_id" {
   description = "ID of the private route table"
   value       = aws_route_table.private.id
 }
+
+output "instance_id" {
+  description = "ID of the EC2 instance"
+  value       = aws_instance.web_app.id
+}
+
+output "instance_public_ip" {
+  description = "Public IP address of the EC2 instance"
+  value       = aws_instance.web_app.public_ip
+}
+
+output "application_security_group_id" {
+  description = "ID of the application security group"
+  value       = aws_security_group.application.id
+}
+
+output "application_url" {
+  description = "URL to access the web application"
+  value       = "http://${aws_instance.web_app.public_ip}:8080/healthz"
+}
