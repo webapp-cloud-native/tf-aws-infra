@@ -165,17 +165,17 @@ resource "aws_instance" "web_app" {
   user_data = base64encode(<<-EOF
               #!/bin/bash
               exec > >(tee /var/log/user-data.log) 2>&1
-              
+
               echo "Starting database initialization..."
               sleep 30
-              
+
               sudo systemctl start postgresql
               sleep 10
-              
+
               sudo -u postgres psql <<SQL
               SELECT 'CREATE DATABASE ${var.db_name}'
               WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${var.db_name}')\gexec
-              
+
               DO \$\$
               BEGIN
                   IF NOT EXISTS (SELECT FROM pg_catalog.pg_user WHERE usename = '${var.db_user}') THEN
@@ -183,22 +183,23 @@ resource "aws_instance" "web_app" {
                   END IF;
               END
               \$\$;
-              
+
               ALTER USER ${var.db_user} WITH SUPERUSER;
               GRANT ALL PRIVILEGES ON DATABASE ${var.db_name} TO ${var.db_user};
               SQL
-              
+
               sudo -u postgres psql -d ${var.db_name} <<SQL
               ALTER SCHEMA public OWNER TO ${var.db_user};
               GRANT ALL PRIVILEGES ON SCHEMA public TO ${var.db_user};
               SQL
-              
+
               sleep 5
-              sudo systemctl restart webapp.service
-              
+              sudo systemctl start webapp.service
+
               echo "Database initialization complete"
               EOF
   )
+
   tags = {
     Name = "${var.vpc_name}-web-application"
   }
