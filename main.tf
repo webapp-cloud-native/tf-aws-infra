@@ -162,7 +162,7 @@ resource "aws_instance" "web_app" {
 
   key_name = var.key_name != "" ? var.key_name : null
 
-user_data = base64encode(<<-EOF
+  user_data = base64encode(<<-EOF
             #!/bin/bash
             set -e
             exec > >(tee /var/log/user-data.log) 2>&1
@@ -178,7 +178,7 @@ user_data = base64encode(<<-EOF
             
             echo "Instance initialization complete"
             EOF
-)
+  )
   tags = {
     Name = "${var.vpc_name}-web-application"
   }
