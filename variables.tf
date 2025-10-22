@@ -65,3 +65,8 @@ variable "db_password" {
   type        = string
   sensitive   = true
 }
+variable "environment" {
+  description = "Environment name (dev, demo, prod)"
+  type        = string
+  default     = "demo"
+}

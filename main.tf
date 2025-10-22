@@ -153,6 +153,7 @@ resource "aws_instance" "web_app" {
   vpc_security_group_ids      = [aws_security_group.application.id]
   associate_public_ip_address = true
   disable_api_termination     = false
+  iam_instance_profile        = aws_iam_instance_profile.ec2_profile.name
 
   root_block_device {
     volume_size           = 25
@@ -162,44 +163,61 @@ resource "aws_instance" "web_app" {
 
   key_name = var.key_name != "" ? var.key_name : null
 
-  user_data = base64encode(<<-EOF
-              #!/bin/bash
-              exec > >(tee /var/log/user-data.log) 2>&1
+  user_data = base64encode(
+    <<-EOF
+#!/bin/bash
+set -e
+exec > >(tee /var/log/user-data.log) 2>&1
 
-              echo "Starting database initialization..."
-              sleep 30
+echo "=== Starting User Data Script ==="
+echo "Timestamp: $(date)"
 
-              sudo systemctl start postgresql
-              sleep 10
+# Update environment file with RDS and S3 configuration
+echo "Configuring environment variables..."
+cat >> /opt/csye6225/.env << 'ENVEOF'
+NODE_ENV=production
+PORT=8080
+DB_HOST=${aws_db_instance.main.address}
+DB_PORT=5432
+DB_NAME=${var.db_name}
+DB_USER=${var.db_user}
+DB_PASSWORD=${var.db_password}
+AWS_REGION=${var.aws_region}
+S3_BUCKET_NAME=${aws_s3_bucket.image_storage.id}
+ENVEOF
 
-              sudo -u postgres psql <<SQL
-              SELECT 'CREATE DATABASE ${var.db_name}'
-              WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${var.db_name}')\gexec
+# Set proper permissions
+sudo chown csye6225:csye6225 /opt/csye6225/.env
+sudo chmod 600 /opt/csye6225/.env
 
-              DO \$\$
-              BEGIN
-                  IF NOT EXISTS (SELECT FROM pg_catalog.pg_user WHERE usename = '${var.db_user}') THEN
-                      CREATE USER ${var.db_user} WITH PASSWORD '${var.db_password}';
-                  END IF;
-              END
-              \$\$;
+echo "Environment configuration complete"
 
-              ALTER USER ${var.db_user} WITH SUPERUSER;
-              GRANT ALL PRIVILEGES ON DATABASE ${var.db_name} TO ${var.db_user};
-              SQL
+# Wait for RDS to be available
+echo "Waiting for RDS instance to be ready..."
+until nc -z ${aws_db_instance.main.address} 5432; do
+  echo "Waiting for database connection..."
+  sleep 5
+done
+echo "RDS is ready!"
 
-              sudo -u postgres psql -d ${var.db_name} <<SQL
-              ALTER SCHEMA public OWNER TO ${var.db_user};
-              GRANT ALL PRIVILEGES ON SCHEMA public TO ${var.db_user};
-              SQL
+# Restart webapp service
+echo "Starting webapp service..."
+sudo systemctl daemon-reload
+sudo systemctl restart webapp.service
+sudo systemctl enable webapp.service
 
-              sleep 5
-              sudo systemctl start webapp.service
+# Verify service is running
+sleep 5
+sudo systemctl status webapp.service --no-pager
 
-              echo "Database initialization complete"
+echo "=== User Data Script Complete ==="
               EOF
   )
 
+  depends_on = [
+    aws_db_instance.main,
+    aws_s3_bucket.image_storage
+  ]
   tags = {
     Name = "${var.vpc_name}-web-application"
   }
