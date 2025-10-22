@@ -52,3 +52,36 @@ output "application_url" {
   description = "URL to access the web application"
   value       = "http://${aws_instance.web_app.public_ip}:8080/healthz"
 }
+
+# ============================================
+# S3 BUCKET OUTPUTS (Assignment 6)
+# ============================================
+
+output "s3_bucket_name" {
+  description = "Name of the S3 bucket for image storage"
+  value       = aws_s3_bucket.image_storage.id
+}
+
+output "s3_bucket_arn" {
+  description = "ARN of the S3 bucket"
+  value       = aws_s3_bucket.image_storage.arn
+}
+
+output "s3_bucket_region" {
+  description = "Region of the S3 bucket"
+  value       = aws_s3_bucket.image_storage.region
+}
+
+# ============================================
+# RDS OUTPUTS
+# ============================================
+
+output "rds_endpoint" {
+  description = "RDS instance endpoint"
+  value       = aws_db_instance.main.endpoint
+}
+
+output "rds_address" {
+  description = "RDS instance address"
+  value       = aws_db_instance.main.address
+}
