@@ -184,6 +184,10 @@ DB_USER=${var.db_user}
 DB_PASSWORD=${var.db_password}
 AWS_REGION=${var.aws_region}
 S3_BUCKET_NAME=${aws_s3_bucket.image_storage.id}
+STATSD_HOST=localhost
+STATSD_PORT=8125
+LOG_LEVEL=info
+LOG_DIR=/var/log/webapp
 ENVEOF
 
 # Set proper permissions
@@ -199,6 +203,21 @@ until nc -z ${aws_db_instance.main.address} 5432; do
   sleep 5
 done
 echo "RDS is ready!"
+
+# Configure CloudWatch Agent
+echo "Configuring CloudWatch Agent..."
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/cloudwatch-config.json
+
+# Verify CloudWatch Agent is running
+sleep 3
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a query -m ec2 -c default -s
+
+echo "CloudWatch Agent configured and started"
 
 # Restart webapp service
 echo "Starting webapp service..."
@@ -218,6 +237,7 @@ echo "=== User Data Script Complete ==="
     aws_db_instance.main,
     aws_s3_bucket.image_storage
   ]
+
   tags = {
     Name = "${var.vpc_name}-web-application"
   }
