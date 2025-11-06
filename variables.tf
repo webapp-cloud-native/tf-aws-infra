@@ -70,3 +70,23 @@ variable "environment" {
   type        = string
   default     = "demo"
 }
+
+# ============================================
+# ROUTE53 VARIABLES
+# ============================================
+
+variable "hosted_zone_name" {
+  description = "Route53 hosted zone name (e.g., dev.aniruddha-webapp.me)"
+  type        = string
+}
+
+variable "subdomain_name" {
+  description = "Subdomain name for the application (e.g., dev.aniruddha-webapp.me)"
+  type        = string
+}
+
+variable "from_email_address" {
+  description = "Email address to send verification emails from"
+  type        = string
+  default     = "noreply@demo.aniruddha-webapp.me"
+}
