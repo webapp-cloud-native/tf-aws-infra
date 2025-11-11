@@ -90,3 +90,36 @@ variable "from_email_address" {
   type        = string
   default     = "noreply@demo.aniruddha-webapp.me"
 }
+
+# ============================================
+# LAMBDA CONFIGURATION VARIABLES
+# ============================================
+
+variable "lambda_function_name" {
+  description = "Name of the Lambda function"
+  type        = string
+  default     = "email-verification"
+}
+
+variable "lambda_runtime" {
+  description = "Runtime for Lambda function"
+  type        = string
+  default     = "nodejs20.x"
+}
+
+variable "lambda_handler" {
+  description = "Handler for Lambda function"
+  type        = string
+  default     = "index.handler"
+}
+
+variable "lambda_zip_path" {
+  description = "Path to Lambda function ZIP file"
+  type        = string
+  default     = "./lambda-function.zip"
+}
+
+variable "ses_sender_email" {
+  description = "Email address verified in SES to send verification emails"
+  type        = string
+}
