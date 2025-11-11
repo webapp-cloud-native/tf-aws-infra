@@ -115,3 +115,27 @@ output "rds_address" {
   description = "RDS instance address"
   value       = aws_db_instance.main.address
 }
+
+# SNS Topic ARN for user verification
+output "sns_topic_arn" {
+  description = "ARN of the SNS topic for user verification"
+  value       = aws_sns_topic.user_verification.arn
+}
+# ============================================
+# LAMBDA AND SNS OUTPUTS
+# ============================================
+
+output "lambda_function_arn" {
+  description = "ARN of the Lambda function"
+  value       = aws_lambda_function.email_verification.arn
+}
+
+output "lambda_function_name" {
+  description = "Name of the Lambda function"
+  value       = aws_lambda_function.email_verification.function_name
+}
+
+output "dynamodb_table_name" {
+  description = "Name of the DynamoDB table for email tracking"
+  value       = aws_dynamodb_table.email_tracking.name
+}

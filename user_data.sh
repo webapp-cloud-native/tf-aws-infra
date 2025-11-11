@@ -18,6 +18,7 @@ DB_PASSWORD=${db_password}
 AWS_REGION=${aws_region}
 S3_BUCKET_NAME=${s3_bucket_name}
 FROM_EMAIL=${from_email_address}
+SNS_TOPIC_ARN=${sns_topic_arn}
 SES_REGION=${aws_region}
 STATSD_HOST=localhost
 STATSD_PORT=8125

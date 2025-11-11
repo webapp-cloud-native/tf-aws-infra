@@ -40,6 +40,7 @@ resource "aws_launch_template" "application" {
       aws_region         = var.aws_region
       s3_bucket_name     = aws_s3_bucket.image_storage.id
       from_email_address = var.from_email_address
+      sns_topic_arn      = aws_sns_topic.user_verification.arn
     })
   )
 
