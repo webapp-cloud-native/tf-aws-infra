@@ -1,182 +1,147 @@
 # Terraform AWS Infrastructure - CSYE6225
 
-Infrastructure as Code for deploying a complete AWS environment including networking, compute, and database resources for the Node.js REST API application.
+Infrastructure as Code for cloud-native web application deployment on AWS.
 
 ## Author
 Aniruddha Chitte
 
 ## AWS Accounts
-- **DEV Account:** 516246499586 (Aniruddha-DEV)
-- **DEMO Account:** 606531835150 (Aniruddha-DEMO)
+- **DEV:** 516246499586
+- **DEMO:** 606531835150
 
 ## Prerequisites
 
 - Terraform >= 1.0
-- AWS CLI configured with profiles (`dev` and `demo`)
-- AWS account with appropriate permissions for VPC, EC2, RDS, and IAM resources
-- Custom AMI built and shared between DEV and DEMO accounts
-- Valid SSL certificate for domain configuration
+- AWS CLI configured with `dev` and `demo` profiles
+- Custom AMI built and shared between accounts
+- SSL certificates configured in ACM
 
-## Project Structure
+## Quick Start
 
-```
-tf-aws-infra/
-├── main.tf                 # Main configuration file
-├── variables.tf            # Variable definitions
-├── outputs.tf              # Output definitions
-├── terraform.tfvars        # Variable values
-├── dev.tfvars             # DEV environment variables
-├── demo.tfvars            # DEMO environment variables
-└── README.md              # This file
-```
-
-## Resources Created
-
-### Networking
-- **VPC** with custom CIDR block
-- **3 Public subnets** across different availability zones
-- **3 Private subnets** across different availability zones
-- **Internet Gateway** attached to VPC
-- **Public Route Table** with route to Internet Gateway (0.0.0.0/0)
-- **Private Route Table**
-- **Route Table Associations** for all subnets
-
-### Security
-- **Application Security Group** for EC2 instances
-  - SSH access (port 22)
-  - HTTP/HTTPS access (ports 80, 443)
-  - Application port access (port 8080)
-- **Database Security Group** for RDS instances
-  - PostgreSQL access (port 5432) from application security group only
-
-### Compute
-- **EC2 Instance** running custom AMI with Node.js application
-  - Instance type: t2.micro
-  - Automatically configured with user data
-  - Health check endpoint: `/healthz`
-  - Application accessible via public IP
-
-### Database
-- **RDS PostgreSQL Instance**
-  - Engine: PostgreSQL
-  - Instance class: db.t3.micro
-  - Allocated storage: 20 GB
-  - Deployed in private subnets
-  - Automated backups enabled
-
-### IAM
-- **EC2 Instance Role** with appropriate permissions
-- **Instance Profile** for EC2 instance
-
-## Usage
-
-### Initialize Terraform
+### 1. Initialize
 ```bash
 terraform init
 ```
 
-### Plan Infrastructure Changes
+### 2. Deploy
 
-**For DEV environment:**
+**DEV Environment:**
 ```bash
 terraform plan -var-file="dev.tfvars"
-```
-
-**For DEMO environment:**
-```bash
-terraform plan -var-file="demo.tfvars"
-```
-
-### Apply Infrastructure
-
-**For DEV environment:**
-```bash
 terraform apply -var-file="dev.tfvars"
 ```
 
-**For DEMO environment:**
+**DEMO Environment:**
 ```bash
+terraform plan -var-file="demo.tfvars"
 terraform apply -var-file="demo.tfvars"
 ```
 
-### Destroy Infrastructure
-
-**For DEV environment:**
-```bash
-terraform destroy -var-file="dev.tfvars"
-```
-
-**For DEMO environment:**
+### 3. Destroy
 ```bash
 terraform destroy -var-file="demo.tfvars"
 ```
 
-## Configuration Variables
+## SSL Certificate Setup
 
-Key variables that should be configured in your `.tfvars` files:
+### DEV Environment
+Use AWS Certificate Manager to request a free certificate for `dev.aniruddha-webapp.me`.
 
-- `vpc_cidr` - CIDR block for VPC
-- `public_subnet_cidrs` - List of CIDR blocks for public subnets
-- `private_subnet_cidrs` - List of CIDR blocks for private subnets
-- `ami_id` - Custom AMI ID for EC2 instance
-- `db_username` - Database master username
-- `db_password` - Database master password (use sensitive variable)
-- `db_name` - Database name
-
-## Outputs
-
-After successful deployment, Terraform outputs:
-
-- VPC ID
-- Subnet IDs (public and private)
-- EC2 instance public IP
-- EC2 instance ID
-- RDS endpoint
-- Security group IDs
-
-## Health Check
-
-After deployment, verify the application is running:
+### DEMO Environment  
+Import third-party SSL certificate (Namecheap) using AWS CLI:
 
 ```bash
-curl http://<EC2_PUBLIC_IP>:8080/healthz
+aws acm import-certificate \
+  --certificate fileb://certificate.crt \
+  --private-key fileb://private.key \
+  --certificate-chain fileb://ca_bundle.crt \
+  --region us-east-1 \
+  --profile demo
 ```
 
-Expected response:
-```json
-{
-  "status": "ok"
-}
+Copy the certificate ARN to `demo.tfvars`:
+```hcl
+ssl_certificate_arn = "arn:aws:acm:us-east-1:606531835150:certificate/YOUR-CERT-ID"
 ```
+
+## Resources Created
+
+- **Networking:** VPC, 3 public + 3 private subnets, IGW, route tables
+- **Compute:** Auto Scaling Group, Launch Template, Application Load Balancer
+- **Database:** RDS PostgreSQL (private subnets, KMS encrypted)
+- **Storage:** S3 bucket (KMS encrypted, lifecycle policies)
+- **Security:** 4 KMS keys (EC2, RDS, S3, Secrets Manager) with 90-day rotation
+- **Secrets:** Database credentials and email config in Secrets Manager
+- **Serverless:** SNS topic, Lambda function, DynamoDB tracking table
+- **DNS:** Route53 A record pointing to ALB
+- **Monitoring:** CloudWatch Agent, Logs, Metrics, Auto Scaling Alarms
+
+## Configuration
+
+Create `dev.tfvars` and `demo.tfvars` with:
+
+```hcl
+aws_region           = "us-east-1"
+aws_profile          = "demo"
+vpc_cidr             = "10.1.0.0/16"
+vpc_name             = "aniruddha-demo-vpc"
+ami_id               = "ami-xxxxxxxxx"
+db_name              = "webapp"
+db_user              = "csye6225"
+hosted_zone_name     = "demo.aniruddha-webapp.me."
+subdomain_name       = "demo.aniruddha-webapp.me"
+ssl_certificate_arn  = "arn:aws:acm:us-east-1:606531835150:certificate/xxx"
+ses_sender_email     = "noreply@demo.aniruddha-webapp.me"
+```
+
+## Testing
+
+```bash
+# Health check
+curl https://demo.aniruddha-webapp.me/healthz
+
+# Create user (triggers email verification)
+curl -X POST https://demo.aniruddha-webapp.me/v1/user \
+  -H "Content-Type: application/json" \
+  -d '{"username":"test@example.com","password":"Pass123!","first_name":"Test","last_name":"User"}'
+
+# Check Lambda logs
+aws logs tail /aws/lambda/aniruddha-demo-vpc-email-verification --follow --region us-east-1 --profile demo
+```
+
+## Key Features (Assignment 9)
+
+- ✅ KMS encryption for EC2, RDS, S3, Secrets Manager (90-day rotation)
+- ✅ Database password in Secrets Manager (retrieved via user_data.sh)
+- ✅ SNS + Lambda + SES email verification flow
+- ✅ DynamoDB duplicate email prevention
+- ✅ HTTPS with SSL certificates (ACM)
+- ✅ Auto Scaling with instance refresh
+- ✅ Complete CI/CD integration
 
 ## Troubleshooting
 
-### Common Issues
-
-1. **AMI not found**: Ensure the AMI ID in your tfvars file matches an AMI shared with your account
-2. **Database connection issues**: Verify security group rules allow traffic from application to database
-3. **Application not accessible**: Check that the application is binding to `0.0.0.0` not `localhost`
-
-### Logs
-
-Check EC2 instance logs:
+**Application logs:**
 ```bash
-ssh -i <key-pair>.pem ubuntu@<EC2_PUBLIC_IP>
+ssh ubuntu@<EC2_IP> -i your-key.pem
 sudo journalctl -u webapp.service -f
+sudo cat /var/log/user-data.log
 ```
 
-## Security Considerations
+**Check target health:**
+```bash
+aws elbv2 describe-target-health --target-group-arn <ARN> --region us-east-1 --profile demo
+```
 
-- Database credentials should be managed securely (consider AWS Secrets Manager)
-- Use secure SSH key pairs for EC2 access
-- Restrict security group rules to minimum required access
-- Enable encryption for RDS instances in production
-- Use private subnets for sensitive resources
+**Verify secrets:**
+```bash
+aws secretsmanager get-secret-value --secret-id aniruddha-demo-vpc-db-password --region us-east-1 --profile demo
+```
 
-## CI/CD Integration
+## Security Notes
 
-This infrastructure integrates with GitHub Actions workflows for automated deployment:
-- AMI building and validation in DEV account
-- Cross-account AMI sharing to DEMO account
-- Automated infrastructure provisioning
-
+- Database credentials stored in Secrets Manager (not hardcoded)
+- All resources encrypted with customer-managed KMS keys
+- RDS in private subnets only
+- EC2 instances only accessible via Load Balancer
+- HTTPS enforced with valid SSL certificates

@@ -58,6 +58,9 @@ resource "aws_db_subnet_group" "main" {
 
 # RDS Instance
 resource "aws_db_instance" "main" {
+  storage_encrypted = true
+
+  kms_key_id     = aws_kms_key.rds.arn
   identifier     = "csye6225"
   engine         = "postgres"
   engine_version = "14"
@@ -65,7 +68,6 @@ resource "aws_db_instance" "main" {
 
   allocated_storage     = 20
   storage_type          = "gp2"
-  storage_encrypted     = true
   max_allocated_storage = 100
 
   db_name  = var.db_name

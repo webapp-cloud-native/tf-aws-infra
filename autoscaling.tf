@@ -21,10 +21,11 @@ resource "aws_launch_template" "application" {
     device_name = "/dev/sda1"
 
     ebs {
+      encrypted             = true
+      kms_key_id            = aws_kms_key.ebs.arn
       volume_size           = 25
       volume_type           = "gp2"
       delete_on_termination = true
-      encrypted             = true
     }
   }
 
@@ -32,15 +33,17 @@ resource "aws_launch_template" "application" {
 
   user_data = base64encode(
     templatefile("${path.module}/user_data.sh", {
-      db_host            = aws_db_instance.main.address
-      db_port            = "5432"
-      db_name            = var.db_name
-      db_user            = var.db_user
-      db_password        = var.db_password
-      aws_region         = var.aws_region
-      s3_bucket_name     = aws_s3_bucket.image_storage.id
-      from_email_address = var.from_email_address
-      sns_topic_arn      = aws_sns_topic.user_verification.arn
+      db_host                       = aws_db_instance.main.address
+      db_port                       = "5432"
+      db_name                       = var.db_name
+      db_user                       = var.db_user
+      aws_region                    = var.aws_region
+      s3_bucket_name                = aws_s3_bucket.image_storage.id
+      from_email_address            = var.from_email_address
+      sns_topic_arn                 = aws_sns_topic.user_verification.arn
+      secrets_manager_db_secret_arn = aws_secretsmanager_secret.db_password.arn
+
+      # REMOVED: secrets_manager_db_secret_arn
     })
   )
 
@@ -66,11 +69,11 @@ resource "aws_autoscaling_group" "application" {
   vpc_zone_identifier       = aws_subnet.public[*].id
   target_group_arns         = [aws_lb_target_group.application.arn]
   health_check_type         = "ELB"
-  health_check_grace_period = 300
+  health_check_grace_period = var.asg_health_check_grace_period
 
-  min_size         = 3
-  max_size         = 5
-  desired_capacity = 3
+  min_size         = var.asg_min_size
+  max_size         = var.asg_max_size
+  desired_capacity = var.asg_desired_capacity
 
   launch_template {
     id      = aws_launch_template.application.id
@@ -117,16 +120,20 @@ resource "aws_autoscaling_policy" "scale_down" {
   autoscaling_group_name = aws_autoscaling_group.application.name
 }
 
+# ============================================
+# CLOUDWATCH ALARMS
+# ============================================
+
 # CloudWatch Alarm - High CPU (Scale Up)
 resource "aws_cloudwatch_metric_alarm" "cpu_high" {
   alarm_name          = "${var.vpc_name}-cpu-high"
   comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = "2"
+  evaluation_periods  = 2
   metric_name         = "CPUUtilization"
   namespace           = "AWS/EC2"
-  period              = "60"
+  period              = 60
   statistic           = "Average"
-  threshold           = "5"
+  threshold           = var.scale_up_threshold
   alarm_description   = "This metric monitors high CPU utilization"
   alarm_actions       = [aws_autoscaling_policy.scale_up.arn]
 
@@ -139,12 +146,12 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
 resource "aws_cloudwatch_metric_alarm" "cpu_low" {
   alarm_name          = "${var.vpc_name}-cpu-low"
   comparison_operator = "LessThanThreshold"
-  evaluation_periods  = "2"
+  evaluation_periods  = 2
   metric_name         = "CPUUtilization"
   namespace           = "AWS/EC2"
-  period              = "60"
+  period              = 60
   statistic           = "Average"
-  threshold           = "3"
+  threshold           = var.scale_down_threshold
   alarm_description   = "This metric monitors low CPU utilization"
   alarm_actions       = [aws_autoscaling_policy.scale_down.arn]
 
