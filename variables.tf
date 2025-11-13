@@ -79,20 +79,57 @@ variable "hosted_zone_name" {
   description = "Route53 hosted zone name (e.g., dev.aniruddha-webapp.me)"
   type        = string
 }
-
+variable "hosted_zone_id" {
+  description = "Route53 hosted zone ID"
+  type        = string
+}
 variable "subdomain_name" {
   description = "Subdomain name for the application (e.g., dev.aniruddha-webapp.me)"
   type        = string
 }
 
-variable "from_email_address" {
-  description = "Email address to send verification emails from"
-  type        = string
-  default     = "noreply@demo.aniruddha-webapp.me"
+# ============================================
+# AUTO SCALING VARIABLES
+# ============================================
+
+variable "asg_min_size" {
+  description = "Minimum number of instances in Auto Scaling Group"
+  type        = number
+  default     = 1
+}
+
+variable "asg_max_size" {
+  description = "Maximum number of instances in Auto Scaling Group"
+  type        = number
+  default     = 5
+}
+
+variable "asg_desired_capacity" {
+  description = "Desired number of instances in Auto Scaling Group"
+  type        = number
+  default     = 1
+}
+
+variable "asg_health_check_grace_period" {
+  description = "Time (in seconds) after instance comes into service before checking health"
+  type        = number
+  default     = 300
+}
+
+variable "scale_up_threshold" {
+  description = "CPU percentage threshold to trigger scale up"
+  type        = number
+  default     = 7
+}
+
+variable "scale_down_threshold" {
+  description = "CPU percentage threshold to trigger scale down"
+  type        = number
+  default     = 3
 }
 
 # ============================================
-# LAMBDA CONFIGURATION VARIABLES
+# LAMBDA VARIABLES
 # ============================================
 
 variable "lambda_function_name" {
@@ -102,24 +139,41 @@ variable "lambda_function_name" {
 }
 
 variable "lambda_runtime" {
-  description = "Runtime for Lambda function"
+  description = "Lambda runtime"
   type        = string
   default     = "nodejs20.x"
 }
 
 variable "lambda_handler" {
-  description = "Handler for Lambda function"
+  description = "Lambda handler"
   type        = string
   default     = "index.handler"
 }
 
 variable "lambda_zip_path" {
-  description = "Path to Lambda function ZIP file"
+  description = "Path to Lambda deployment package"
   type        = string
   default     = "./lambda-function.zip"
 }
 
+# ============================================
+# SES VARIABLES
+# ============================================
+
 variable "ses_sender_email" {
-  description = "Email address verified in SES to send verification emails"
+  description = "Verified SES sender email address"
   type        = string
+}
+
+# This is already in your code, keep it
+variable "from_email_address" {
+  description = "From email address for application emails"
+  type        = string
+  default     = ""
+}
+
+variable "ssl_certificate_arn" {
+  description = "ARN of SSL certificate in ACM"
+  type        = string
+  default     = ""
 }

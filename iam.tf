@@ -39,3 +39,52 @@ resource "aws_iam_role_policy_attachment" "cloudwatch_policy" {
   role       = aws_iam_role.ec2_role.name
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
+
+# IAM Policy for Secrets Manager access
+data "aws_iam_policy_document" "secrets_manager" {
+  statement {
+    sid    = "ReadSecrets"
+    effect = "Allow"
+
+    actions = [
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:DescribeSecret"
+    ]
+
+    resources = [
+      aws_secretsmanager_secret.db_password.arn,
+      aws_secretsmanager_secret.email_service.arn
+    ]
+  }
+
+  statement {
+    sid    = "DecryptSecrets"
+    effect = "Allow"
+
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey"
+    ]
+
+    resources = [
+      aws_kms_key.secrets.arn
+    ]
+  }
+}
+
+resource "aws_iam_policy" "secrets_manager" {
+  name        = "WebAppSecretsManagerPolicy-${var.vpc_name}"
+  description = "Policy to allow EC2 instances to read secrets"
+  policy      = data.aws_iam_policy_document.secrets_manager.json
+
+  tags = {
+    Name       = "Secrets Manager Access Policy"
+    Assignment = "Assignment-09"
+  }
+}
+
+# Attach Secrets Manager policy to EC2 role
+resource "aws_iam_role_policy_attachment" "ec2_secrets_manager" {
+  role       = aws_iam_role.ec2_role.name
+  policy_arn = aws_iam_policy.secrets_manager.arn
+}
