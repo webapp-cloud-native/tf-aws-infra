@@ -12,7 +12,6 @@ data "aws_iam_policy_document" "ses_send_email" {
       "ses:SendEmail",
       "ses:SendRawEmail"
     ]
-
     resources = ["*"]
   }
 }
