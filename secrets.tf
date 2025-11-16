@@ -4,7 +4,7 @@
 
 # Create secret for database password
 resource "aws_secretsmanager_secret" "db_password" {
-  name                    = "${var.vpc_name}-db-password"
+  name                    = "${var.vpc_name}-db-password-v5"
   description             = "RDS database password"
   kms_key_id              = aws_kms_key.secrets.id
   recovery_window_in_days = 7
@@ -33,7 +33,7 @@ resource "aws_secretsmanager_secret_version" "db_password" {
 # But including it for completeness as per assignment requirements
 
 resource "aws_secretsmanager_secret" "email_service" {
-  name                    = "${var.vpc_name}-email-credentials"
+  name                    = "${var.vpc_name}-email-credentials-v5"
   description             = "Email service credentials"
   kms_key_id              = aws_kms_key.secrets.id
   recovery_window_in_days = 7

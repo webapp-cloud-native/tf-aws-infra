@@ -33,17 +33,15 @@ resource "aws_launch_template" "application" {
 
   user_data = base64encode(
     templatefile("${path.module}/user_data.sh", {
-      db_host                       = aws_db_instance.main.address
-      db_port                       = "5432"
-      db_name                       = var.db_name
-      db_user                       = var.db_user
-      aws_region                    = var.aws_region
-      s3_bucket_name                = aws_s3_bucket.image_storage.id
-      from_email_address            = var.from_email_address
-      sns_topic_arn                 = aws_sns_topic.user_verification.arn
-      secrets_manager_db_secret_arn = aws_secretsmanager_secret.db_password.arn
-
-      # REMOVED: secrets_manager_db_secret_arn
+      db_host            = aws_db_instance.main.address
+      db_port            = "5432"
+      db_name            = var.db_name
+      db_user            = var.db_user
+      db_password        = var.db_password
+      aws_region         = var.aws_region
+      s3_bucket_name     = aws_s3_bucket.image_storage.id
+      from_email_address = var.from_email_address
+      sns_topic_arn      = aws_sns_topic.user_verification.arn
     })
   )
 

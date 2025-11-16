@@ -12,7 +12,6 @@ resource "aws_kms_key" "ebs" {
   enable_key_rotation     = true
   rotation_period_in_days = 90
 
-  # Key policy that allows EC2 service to use the key
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -26,7 +25,7 @@ resource "aws_kms_key" "ebs" {
         Resource = "*"
       },
       {
-        Sid    = "Allow EC2 to use the key"
+        Sid    = "Allow EC2 service to use the key"
         Effect = "Allow"
         Principal = {
           Service = "ec2.amazonaws.com"
@@ -40,17 +39,47 @@ resource "aws_kms_key" "ebs" {
           "kms:DescribeKey"
         ]
         Resource = "*"
-        Condition = {
-          StringEquals = {
-            "kms:ViaService" = "ec2.us-east-1.amazonaws.com"
-          }
-        }
       },
       {
-        Sid    = "Allow attachment of persistent resources"
+        Sid    = "Allow Auto Scaling service to use the key"
         Effect = "Allow"
         Principal = {
-          Service = "ec2.amazonaws.com"
+          Service = "autoscaling.amazonaws.com"
+        }
+        Action = [
+          "kms:Decrypt",
+          "kms:Encrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:CreateGrant",
+          "kms:DescribeKey"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "Allow service-linked role for Auto Scaling"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:aws:iam::606531835150:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling"
+        }
+        Action = [
+          "kms:Decrypt",
+          "kms:Encrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:CreateGrant",
+          "kms:DescribeKey"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "Allow grants for Auto Scaling"
+        Effect = "Allow"
+        Principal = {
+          Service = [
+            "ec2.amazonaws.com",
+            "autoscaling.amazonaws.com"
+          ]
         }
         Action = [
           "kms:CreateGrant",
@@ -74,10 +103,9 @@ resource "aws_kms_key" "ebs" {
 }
 
 resource "aws_kms_alias" "ebs" {
-  name          = "alias/${var.vpc_name}-ebs"
+  name          = "alias/${var.vpc_name}-ebs-v5"
   target_key_id = aws_kms_key.ebs.key_id
 }
-
 # RDS KMS Key
 resource "aws_kms_key" "rds" {
   description             = "KMS key for RDS encryption"
@@ -123,7 +151,7 @@ resource "aws_kms_key" "rds" {
 }
 
 resource "aws_kms_alias" "rds" {
-  name          = "alias/${var.vpc_name}-rds"
+  name          = "alias/${var.vpc_name}-rds-v5"
   target_key_id = aws_kms_key.rds.key_id
 }
 
@@ -171,7 +199,7 @@ resource "aws_kms_key" "s3" {
 }
 
 resource "aws_kms_alias" "s3" {
-  name          = "alias/${var.vpc_name}-s3"
+  name          = "alias/${var.vpc_name}-s3-v5"
   target_key_id = aws_kms_key.s3.key_id
 }
 
@@ -220,6 +248,6 @@ resource "aws_kms_key" "secrets" {
 }
 
 resource "aws_kms_alias" "secrets" {
-  name          = "alias/${var.vpc_name}-secrets"
+  name          = "alias/${var.vpc_name}-secrets-v5"
   target_key_id = aws_kms_key.secrets.key_id
 }

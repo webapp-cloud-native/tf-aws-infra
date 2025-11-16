@@ -5,31 +5,8 @@ exec > >(tee /var/log/user-data.log) 2>&1
 echo "=== Starting User Data Script ==="
 echo "Timestamp: $(date)"
 
-# jq is now PRE-INSTALLED in the AMI, no need to install here!
 
-# Retrieve database password from Secrets Manager
-echo "Retrieving database credentials from Secrets Manager..."
-DB_SECRET=$(aws secretsmanager get-secret-value \
-    --secret-id ${secrets_manager_db_secret_arn} \
-    --region ${aws_region} \
-    --query SecretString \
-    --output text)
-
-if [ $? -ne 0 ]; then
-    echo "ERROR: Failed to retrieve secret from Secrets Manager"
-    exit 1
-fi
-
-DB_PASSWORD=$(echo "$DB_SECRET" | jq -r '.password')
-
-if [ -z "$DB_PASSWORD" ] || [ "$DB_PASSWORD" = "null" ]; then
-    echo "ERROR: Failed to extract password from secret"
-    exit 1
-fi
-
-echo "Successfully retrieved database credentials from Secrets Manager"
-
-# Update environment file
+# Update environment file directly (no Secrets Manager call)
 echo "Configuring environment variables..."
 cat > /opt/csye6225/.env << ENVEOF
 NODE_ENV=production
@@ -38,7 +15,7 @@ DB_HOST=${db_host}
 DB_PORT=${db_port}
 DB_NAME=${db_name}
 DB_USER=${db_user}
-DB_PASSWORD=$DB_PASSWORD
+DB_PASSWORD=${db_password}
 AWS_REGION=${aws_region}
 S3_BUCKET_NAME=${s3_bucket_name}
 FROM_EMAIL=${from_email_address}
