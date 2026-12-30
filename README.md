@@ -112,12 +112,12 @@ aws logs tail /aws/lambda/aniruddha-demo-vpc-email-verification --follow --regio
 ## Key Features (Assignment 9)
 
 - ✅ KMS encryption for EC2, RDS, S3, Secrets Manager (90-day rotation)
-- ✅ Database password in Secrets Manager (retrieved via user_data.sh)
+- ✅ Database password stored in Secrets Manager (instances currently receive it through EC2 user data, not by reading the secret at boot)
 - ✅ SNS + Lambda + SES email verification flow
 - ✅ DynamoDB duplicate email prevention
 - ✅ HTTPS with SSL certificates (ACM)
 - ✅ Auto Scaling with instance refresh
-- ✅ Complete CI/CD integration
+- ✅ Terraform format and validation checks on pull requests (GitHub Actions)
 
 ## Troubleshooting
 
@@ -140,8 +140,8 @@ aws secretsmanager get-secret-value --secret-id aniruddha-demo-vpc-db-password -
 
 ## Security Notes
 
-- Database credentials stored in Secrets Manager (not hardcoded)
-- All resources encrypted with customer-managed KMS keys
+- Database credentials are supplied as Terraform variables (not hardcoded), stored in Secrets Manager, and also passed to instances through EC2 user data
+- EBS volumes, RDS, S3, and Secrets Manager encrypted with customer-managed KMS keys
 - RDS in private subnets only
-- EC2 instances only accessible via Load Balancer
+- Application port (8080) reachable only from the load balancer; SSH (22) is open to all addresses for debugging
 - HTTPS enforced with valid SSL certificates
